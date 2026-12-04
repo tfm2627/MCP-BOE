@@ -16,6 +16,7 @@ Un servidor MCP que permite a Claude y otros LLMs acceder a la API oficial del B
 - **📰 Sumarios del BOE/BORME**: Acceder a publicaciones diarias, búsquedas recientes y resúmenes semanales
 - **🏛️ Tablas Auxiliares**: Consultar códigos de departamentos, materias, rangos normativos y ámbitos
 - **📄 Lectura de PDFs**: Descargar y extraer el texto de cualquier documento del BOE para analizarlo
+- **⚖️ Verificación de citas**: Comprobar si un artículo existía y estaba vigente en una fecha concreta
 - **💬 Prompts integrados**: Plantillas de consulta listas para usar en Claude
 - **📊 Datos Oficiales**: Conecta directamente con la API oficial del BOE
 - **⚙️ Configurable**: Timeout, reintentos y nivel de log via variables de entorno
@@ -191,7 +192,7 @@ Compara dos normas e identifica relaciones de modificación o derogación entre 
 
 ## 🔧 Herramientas disponibles
 
-**31 herramientas en total** organizadas en 5 grupos.
+**32 herramientas en total** organizadas en 6 grupos.
 
 ### 📜 Legislación Consolidada (9 herramientas)
 
@@ -270,6 +271,16 @@ Descarga https://www.boe.es/boe/dias/2025/03/28/pdfs/BOE-A-2025-6192.pdf y resum
 ```
 Busca el sumario del BOE de hoy y léeme el PDF del primer real decreto que aparezca
 ```
+
+### ⚖️ Verificación de citas (1 herramienta)
+
+| Herramienta | Descripción | Parámetros clave |
+|-------------|-------------|------------------|
+| `get_article_at_date` | Texto de un artículo tal como estaba en una fecha y estado de la cita: `vigente`, `derogado`, `inexistente` o `no_verificable` (con `motivo`) | `law_id`, `article`, `date` |
+
+- `no_verificable` significa abstención: no debe tratarse ni como vigente ni como inexistente. El campo `motivo` explica la causa.
+- Solo cubre el BOE consolidado. Las normas de otros boletines (p. ej. el RGPD, publicado en el DOUE) devuelven `no_verificable` con motivo `fuera_de_cobertura`.
+- `article` admite número (`21`, `21 bis`) o ID de bloque (`a21`, `da1`); `date`, `AAAAMMDD` o `YYYY-MM-DD`.
 
 ### 📌 Formatos y valores útiles
 
@@ -370,6 +381,24 @@ async def main():
 asyncio.run(main())
 ```
 
+### Verificar una cita legal
+
+```python
+import asyncio
+from mcp_boe.utils.http_client import BOEHTTPClient
+from mcp_boe.tools.citations import CitationTools
+
+async def main():
+    async with BOEHTTPClient() as client:
+        tools = CitationTools(client)
+        # Ley 39/2015, artículo 21, en una fecha concreta
+        r = await tools.verify("BOE-A-2015-10565", "21", "2026-05-23")
+        print(r["status"], r["motivo"], r["vigente_desde"])
+        print(r["text"])
+
+asyncio.run(main())
+```
+
 ### Diagnóstico de conectividad
 
 ```bash
@@ -421,7 +450,8 @@ MCP-BOE/
 │   │   ├── summaries.py        # 7 herramientas de sumarios BOE/BORME
 │   │   ├── auxiliary.py        # 10 herramientas de tablas auxiliares
 │   │   ├── analysis.py         # 4 herramientas de calidad de vida para LLMs
-│   │   └── documents.py        # 1 herramienta de lectura de PDFs
+│   │   ├── documents.py        # 1 herramienta de lectura de PDFs
+│   │   └── citations.py        # 1 herramienta de verificación de citas
 │   └── utils/
 │       └── http_client.py      # Cliente HTTP asíncrono con reintentos
 ├── examples/
@@ -451,12 +481,18 @@ uv run python -m pytest tests/
 uv run black src/
 ```
 
+Los tests de integración de `get_article_at_date` llaman a la API real del BOE y se saltan por defecto. Para ejecutarlos:
+
+```bash
+RUN_BOE_INTEGRATION=1 uv run python -m pytest tests/test_citations_integration.py
+```
+
 ## 📝 Changelog
 
 ### v0.1.0
 
 - Implementación inicial del servidor MCP
-- **31 herramientas**: 9 de legislación, 7 de sumarios, 10 de tablas auxiliares, 4 de calidad de vida para LLMs, 1 de lectura de PDFs
+- **32 herramientas**: 9 de legislación, 7 de sumarios, 10 de tablas auxiliares, 4 de calidad de vida para LLMs, 1 de lectura de PDFs, 1 de verificación de citas
 - Herramienta `read_boe_pdf`: descarga y extrae texto de PDFs del BOE por URL o por ID de norma
 - 4 prompts integrados: `buscar_legislacion`, `analizar_norma`, `resumen_boe_dia`, `comparar_normas`
 - 2 recursos MCP: `boe://help` y `boe://status`

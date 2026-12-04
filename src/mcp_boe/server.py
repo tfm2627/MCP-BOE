@@ -15,12 +15,17 @@ from mcp.server.models import InitializationOptions
 import mcp.server.stdio
 import mcp.types as types
 
+# AGLfrom tests.test_auxiliary_advanced import tools
+
 from .utils.http_client import BOEHTTPClient
 from .tools.legislation import LegislationTools
 from .tools.summaries import SummaryTools
 from .tools.auxiliary import AuxiliaryTools
 from .tools.documents import DocumentTools
 from .tools.analysis import AnalysisTools
+#AGL
+from .tools.citations import CitationTools
+
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -39,6 +44,8 @@ class BOEMCPServer:
         self.auxiliary_tools = None
         self.analysis_tools = None
         self.document_tools = DocumentTools()
+        #AGL
+        self.citation_tools = None
         self._setup_handlers()
 
     def _setup_handlers(self):
@@ -60,6 +67,9 @@ class BOEMCPServer:
 
             if self.analysis_tools:
                 tools.extend(self.analysis_tools.get_tools())
+            #AGL
+            if self.citation_tools:
+                tools.extend(self.citation_tools.get_tools())    
 
             tools.extend(self.document_tools.get_tools())
 
@@ -117,6 +127,9 @@ class BOEMCPServer:
                 "normalize_boe_reference":         lambda a: self.analysis_tools.normalize_boe_reference(a),
                 # Documentos PDF
                 "read_boe_pdf":                    lambda a: self.document_tools.read_boe_pdf(a),
+                #AGL citations para tool get_article_at_date
+                "get_article_at_date":             lambda a: self.citation_tools.get_article_at_date(a),
+          
             }
 
             handler = dispatch.get(name)
@@ -444,7 +457,8 @@ Obtiene la descripción de un código específico.
         self.summary_tools = SummaryTools(self.http_client)
         self.auxiliary_tools = AuxiliaryTools(self.http_client)
         self.analysis_tools = AnalysisTools(self.http_client)
-
+        #AGL
+        self.citation_tools = CitationTools(self.http_client)
         logger.info("Servidor MCP BOE inicializado correctamente")
 
     async def cleanup(self):
@@ -604,7 +618,10 @@ class BOEMCPServerWithConfig(BOEMCPServer):
         self.summary_tools = SummaryTools(self.http_client)
         self.auxiliary_tools = AuxiliaryTools(self.http_client)
         self.analysis_tools = AnalysisTools(self.http_client)
-
+        #AGL
+        self.citation_tools = CitationTools(self.http_client)
+        
+        
         logger.info("Servidor MCP BOE inicializado con configuración personalizada")
 
 
